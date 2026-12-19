@@ -25,18 +25,26 @@ Route::middleware('auth')->group(function () {
     Route::post('/pesanan/{booking:code}/bayar/{installment}', [SiteController::class, 'pay'])->name('booking.pay');
 });
 
+// ---------- Simpan Posisi Siteplan (AdminOnly) ----------
+Route::post('/api/map/positions', [AdminController::class, 'unitPositions'])
+    ->middleware(['auth', AdminOnly::class])
+    ->name('api.map.positions');
+
 // ---------- Admin (hanya ADMIN_EMAIL) ----------
 Route::prefix('admin')->name('admin.')->middleware(AdminOnly::class)->group(function () {
     Route::get('/', [AdminController::class, 'dashboard'])->name('dashboard');
-
     Route::get('unit', [AdminController::class, 'units'])->name('units');
+    Route::delete('siteplan', [AdminController::class, 'siteplanDestroy'])->name('siteplan.destroy');
+    Route::delete('/unit/{villa}', [AdminController::class, 'unitDestroy'])->name('unit.destroy');
     Route::post('unit', [AdminController::class, 'unitStore'])->name('unit.store');
     Route::post('unit/import', [AdminController::class, 'unitImport'])->name('unit.import');
     Route::put('unit/{villa}', [AdminController::class, 'unitUpdate'])->name('unit.update');
     Route::post('siteplan', [AdminController::class, 'siteplanSave'])->name('siteplan.save');
 
-    Route::get('tipe', [AdminController::class, 'types'])->name('types');
-    Route::put('tipe/{type}', [AdminController::class, 'typeUpdate'])->name('type.update');
+   Route::get('tipe', [AdminController::class, 'types'])->name('types');
+Route::post('tipe', [AdminController::class, 'typeStore'])->name('type.store');
+Route::put('tipe/{type}', [AdminController::class, 'typeUpdate'])->name('type.update');
+Route::delete('tipe/{type}', [AdminController::class, 'typeDestroy'])->name('type.destroy');
 
     Route::get('transaksi', [AdminController::class, 'bookings'])->name('bookings');
     Route::get('transaksi/{booking}', [AdminController::class, 'booking'])->name('booking');

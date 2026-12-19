@@ -1,9 +1,23 @@
 @import 'tailwindcss';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
-@source '../../storage/framework/views/*.php';
+@source '../**/*.blade.php';
+@source '../**/*.js';
 
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+  --font-display: 'Bricolage Grotesque', sans-serif;
+  --font-sans: 'Figtree', sans-serif;
+
+  --color-ink: #14201d;
+  --color-spruce: #173f38;
+  --color-spruce-700: #0f2d28;
+  --color-spruce-200: #c4d6cf;
+  --color-spruce-100: #dfe9e5;
+  --color-mist: #f2f5f3;
+  --color-lantern: #f2b134;
+  --color-lantern-dark: #8a5a00;
 }
+
+[x-cloak] { display: none !important; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

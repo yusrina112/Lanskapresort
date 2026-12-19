@@ -16,8 +16,17 @@
   })->values();
 
   $m = fn ($n) => \App\Support\Money::rupiah((int) $n);
-  $wa = $contact ? 'https://wa.me/'.$contact : null;
+  $wa = $contact ? 'https://wa.me/'.preg_replace('/\D+/', '', $contact) : null;
   $termurah = (int) ($types->min('base_price') ?? 0);
+
+  $u = auth()->user();
+  $isAdmin = (bool) ($u && (
+    (method_exists($u, 'isAdmin') && $u->isAdmin())
+    || (($u->role ?? null) === 'admin')
+    || (($u->is_admin ?? false) === true)
+  ));
+  $hasSaveRoute = \Illuminate\Support\Facades\Route::has('api.map.positions');
+  $savePositionsUrl = $hasSaveRoute ? route('api.map.positions') : '';
 @endphp
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -38,7 +47,7 @@
   .blk-dark .lead,.blk-dark .txt{color:rgba(246,240,225,.8)}
   .txt{font-weight:300;line-height:1.75;color:var(--mute);margin-top:12px}
   .center{text-align:center}.center .lead{margin-left:auto;margin-right:auto}
-  .btn{display:inline-block;padding:14px 30px;border-radius:999px;font-weight:500;font-size:14px;letter-spacing:.04em;transition:.25s;cursor:pointer;border:1px solid var(--gold)}
+  .btn{display:inline-flex;align-items:center;justify-content:center;text-align:center;padding:14px 30px;border-radius:999px;font-weight:500;font-size:14px;letter-spacing:.04em;transition:.25s;cursor:pointer;border:1px solid var(--gold)}
   .btn-gold{background:linear-gradient(135deg,var(--gold2),#c9a45c);color:var(--g3);border-color:transparent}
   .btn-gold:hover{transform:translateY(-2px);box-shadow:0 10px 26px rgba(184,146,74,.4)}
   .btn-line{color:var(--gold2);background:transparent;border-color:rgba(236,212,154,.6)}
@@ -49,7 +58,7 @@
   .btn-ghost:hover{background:var(--g);color:var(--cream)}
   .row{display:flex;flex-wrap:wrap;gap:12px}
 
-  /* BANNER: ditampilkan utuh, tanpa teks di atasnya (foto sudah memuat logo & judul) */
+  /* BANNER */
   .band{background:var(--g);padding-bottom:40px}
   .slides{display:grid}
   .slide{grid-area:1/1;width:100%;height:auto;display:block;opacity:0;transition:opacity 1s ease}
@@ -119,6 +128,8 @@
   .picked .serif{font-size:32px}
   .mapbox{padding:14px;border-radius:20px;background:var(--g2);border:1px solid rgba(236,212,154,.25)}
   .map{width:100%;display:block;border-radius:12px;background:var(--g3)}
+  .admin-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;padding:10px 14px;border-radius:12px;background:rgba(10,33,24,.75);border:1px solid rgba(236,212,154,.3);font-size:13px;color:var(--gold2)}
+  .admin-status{font-size:13px;margin-top:10px;color:var(--gold2)}
 
   /* Fasilitas */
   .fac{list-style:none;padding:0;margin:0}
@@ -153,7 +164,16 @@
   .tbl td:nth-child(2){color:var(--mute)}
   .total{font-family:'Cormorant Garamond',serif;font-size:48px;font-weight:700;color:var(--g);line-height:1.1}
 
-  /* Bagi hasil */
+  /* Bagi hasil vs Beli Villa */
+  .mode-compare{display:grid;gap:20px;margin-top:36px}
+  @media(min-width:860px){.mode-compare{grid-template-columns:1fr 1fr}}
+  .mode-card{display:flex;flex-direction:column;padding:28px;border-radius:22px;border:1px solid var(--hair);background:#fff}
+  .mode-card.is-share{background:var(--cream);border-color:rgba(15,46,34,.22)}
+  .mode-card h3{font-size:32px;margin-top:6px;color:var(--g)}
+  .mode-list{list-style:none;padding:0;margin:16px 0 22px;font-size:14px;color:var(--mute)}
+  .mode-list li{padding:8px 0;border-top:1px solid var(--hair);display:flex;gap:8px}
+  .mode-card .mode-foot{margin-top:auto;display:flex;flex-wrap:wrap;gap:10px}
+
   .share{margin-top:34px}
   .share .rowt{display:flex;justify-content:space-between;align-items:baseline;margin-top:22px;font-size:15px}
   .share .rowt b{font-weight:500}
@@ -163,19 +183,42 @@
   .bar .op{background:var(--gold2);color:var(--g3);justify-content:flex-end}
   .bar-legend{display:flex;gap:20px;margin-top:14px;font-size:13px;color:var(--mute)}
   .bar-legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
-  .notes{display:grid;gap:0 44px;margin-top:56px}
+  .notes{display:grid;gap:0 44px;margin-top:44px}
   @media(min-width:800px){.notes{grid-template-columns:1fr 1fr}}
   .note{padding:24px 0;border-top:1px solid var(--hair)}
   .note h3{font-size:28px;color:var(--g)}
   .cost{margin-top:36px;padding:26px;border-radius:16px;background:#fff;border:1px solid var(--hair)}
 
+  .flow-box{margin-top:40px;padding:32px;border-radius:22px;background:var(--cream);border:1px solid var(--hair)}
+  .flow-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:16px}
+  .flow-head h3{font-size:clamp(28px,4vw,38px);margin-top:6px;color:var(--g)}
+  .flow-grid{display:grid;grid-template-columns:1fr;gap:14px;margin-top:24px}
+  @media(min-width:640px){.flow-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}}
+  @media(min-width:1024px){.flow-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}}
+  .flow-item{display:flex;flex-direction:column;padding:20px;border-radius:16px;background:#fff;border:1px solid var(--hair)}
+  .flow-top{display:flex;align-items:center;gap:10px}
+  .flow-num{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:999px;background:var(--g);color:var(--gold2);font-family:'Cormorant Garamond',serif;font-size:18px;font-weight:700;flex-shrink:0}
+  .flow-item h4{font-family:'Cormorant Garamond',serif;font-size:23px;font-weight:700;color:var(--g);line-height:1.15;margin:0}
+  .flow-item p{margin-top:10px;font-size:14px;font-weight:300;line-height:1.65;color:var(--mute)}
+  .flow-cta{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:24px;padding-top:20px;border-top:1px solid var(--hair)}
+  .flow-cta .flow-note{font-size:13px;color:var(--mute);margin-right:auto}
+  @media(max-width:639px){
+    .blk{padding:68px 0}
+    .flow-box,.mode-card{padding:22px 18px;border-radius:18px}
+    .flow-cta,.mode-card .mode-foot{flex-direction:column;align-items:stretch}
+    .flow-cta .flow-note{margin-right:0;margin-bottom:4px}
+    .flow-cta .btn,.mode-card .mode-foot .btn{width:100%}
+    .bar{height:48px;font-size:24px}
+    .bar span{padding:0 14px}
+  }
+
   .cta{text-align:center;padding:72px 24px;border-radius:26px;background:radial-gradient(circle at 20% 0,var(--g2),var(--g3));color:var(--cream)}
   .cta .row{justify-content:center;margin-top:28px}
 </style>
 
-<div class="lr">
+<div class="lr" x-data @lr-select-mode.window="window.dispatchEvent(new CustomEvent('lr-mode-changed', { detail: $event.detail }))">
 
-  {{-- BANNER (utuh, tanpa teks tambahan di atas foto) --}}
+  {{-- BANNER --}}
   <section class="band">
     @if($banners->isNotEmpty())
       <div x-data="{ i: 0, n: {{ $banners->count() }}, t: null,
@@ -216,7 +259,7 @@
         <div class="fact"><b>20 tahun</b><span>Skema kepemilikan leasehold</span></div>
         <div class="fact"><b>{{ $m($fee) }}</b><span>Booking fee</span></div>
         <div class="fact"><b>{{ $m($termurah) }}</b><span>Harga vila mulai dari</span></div>
-        <div class="fact"><b>3 skema</b><span>Tunai, bertahap 3 &amp; 6 bulan</span></div>
+        <div class="fact"><b>3 skema</b><span>Tunai, bertahap 3 & 6 bulan</span></div>
       </div>
     </div>
   </div>
@@ -277,7 +320,7 @@
 
     @foreach($daftar as $item)
       <div class="modal" x-show="open === {{ $loop->index }}" x-cloak x-transition.opacity x-on:click.self="open = null" role="dialog" aria-modal="true" aria-label="Detail {{ $item->t->name }}">
-        <button type="button" class="close" aria-label="Tutup" x-on:click="open = null">&times;</button>
+        <button type="button" class="close" aria-label="Tutup" x-on:click="open = null">×</button>
         <div class="box">
           @if($item->img)<img class="box-img" src="{{ $item->img }}" alt="Visualisasi {{ $item->t->name }}">@else<div class="box-ph"></div>@endif
           <div class="box-body">
@@ -304,11 +347,28 @@
   {{-- SITEPLAN --}}
   <section id="siteplan" class="blk blk-dark" x-data="plan()" x-init="load()">
     <div class="wrap">
-      <p class="eyebrow">Pilih posisi unit</p>
-      <h2 class="h2">Siteplan</h2>
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p class="eyebrow">Pilih posisi unit</p>
+          <h2 class="h2">Siteplan</h2>
+        </div>
+        <div class="inline-flex rounded-full border border-amber-200/30 bg-black/25 p-1 text-xs">
+          <button type="button" @click="setMode('buy')"
+                  :class="mode === 'buy' ? 'bg-amber-200 text-[#0a2118] font-semibold' : 'text-amber-100/80 hover:text-white'"
+                  class="rounded-full px-3.5 py-1.5 transition">
+            Jalur: Beli Villa
+          </button>
+          <button type="button" @click="setMode('revenue_share')"
+                  :class="mode === 'revenue_share' ? 'bg-amber-200 text-[#0a2118] font-semibold' : 'text-amber-100/80 hover:text-white'"
+                  class="rounded-full px-3.5 py-1.5 transition">
+            Jalur: Ikut Bagi Hasil
+          </button>
+        </div>
+      </div>
+
       <div class="plan-grid">
         <div>
-          <p class="txt" style="margin-top:0;font-size:17px">Klik unit pada denah untuk melihat tipe, pemandangan, dan harga. Unit yang tersedia dapat langsung dipesan.</p>
+          <p class="txt" style="margin-top:0;font-size:17px" x-text="isAdmin ? 'Mode Admin aktif: seret kotak unit untuk menyesuaikan posisi dengan bangunan di siteplan, tarik sudut kanan bawah untuk ubah ukuran, lalu klik Simpan Posisi.' : (mode === 'revenue_share' ? 'Jalur Ikut Bagi Hasil aktif: pilih unit tersedia, lalu lanjutkan ke persetujuan surat kerja sama & tanda tangan.' : 'Jalur Beli Villa aktif: pilih unit tersedia untuk melihat skema pembayaran leasehold 20 tahun.')"></p>
           <div class="legend">
             <span><i style="background:#3fa56c"></i>Tersedia</span>
             <span><i style="background:#d9a21b"></i>Dipesan</span>
@@ -318,14 +378,33 @@
             <p class="serif" x-text="sel?.name"></p>
             <p style="font-size:14px;margin-top:2px" x-text="`${sel?.type ?? ''}${sel?.view ? ' · ' + sel.view : ''}`"></p>
             <p class="serif" style="font-size:30px;margin-top:10px" x-text="'Rp ' + Number(sel?.price || 0).toLocaleString('id-ID')"></p>
-            <template x-if="sel?.state === 'available'"><a :href="'{{ url('/unit') }}/' + sel.slug" class="btn btn-dark" style="margin-top:16px">Lihat &amp; pesan unit</a></template>
+            <template x-if="sel?.state === 'available'">
+              <a :href="unitUrl(sel.slug)" class="btn btn-dark" style="margin-top:16px"
+                 x-text="mode === 'revenue_share' ? 'Lanjut ke Bagi Hasil' : 'Lihat & pesan unit'"></a>
+            </template>
             <template x-if="sel && sel.state !== 'available'"><p style="margin-top:12px;color:#a3281f;font-weight:500" x-text="sel.state === 'reserved' ? 'Unit ini sedang dipesan.' : 'Unit ini sudah terjual.'"></p></template>
           </div>
+          <p class="admin-status" x-show="statusMsg" x-cloak x-text="statusMsg"></p>
         </div>
         <div class="mapbox">
-          <svg class="map" x-bind:view-box.camel="`0 0 ${w} ${h}`" viewBox="0 0 1000 700">
-            <image x-show="img" :href="img" :width="w" :height="h" preserveAspectRatio="xMidYMid slice" opacity=".55"/>
-            <g x-html="shapes()" x-on:click="pick($event)"></g>
+          @if($isAdmin)
+            <div class="admin-bar">
+              <span x-text="sel ? `${sel.type || 'Unit'} (${sel.code}): x=${Math.round(sel.shape?.x||0)}, y=${Math.round(sel.shape?.y||0)}, w=${Math.round(sel.shape?.w||130)}, h=${Math.round(sel.shape?.h||75)}` : 'Geser kotak unit ke posisi bangunan'"></span>
+              <button type="button" class="btn btn-gold" style="padding:8px 18px;font-size:12px" x-on:click="savePositions()" :disabled="saving" x-text="saving ? 'Menyimpan...' : 'Simpan Posisi'"></button>
+            </div>
+          @endif
+          <svg
+            x-ref="svg"
+            class="map"
+            x-bind:view-box.camel="`0 0 ${w} ${h}`"
+            viewBox="0 0 1000 700"
+            style="touch-action:none;user-select:none"
+            x-on:pointermove="onDrag($event)"
+            x-on:pointerup="endDrag()"
+            x-on:pointercancel="endDrag()"
+          >
+            <image x-show="img" :href="img" :width="w" :height="h" preserveAspectRatio="none" opacity=".92"/>
+            <g x-html="shapes()" x-on:pointerdown="onBoxDown($event)" x-on:click="onBoxClick($event)"></g>
           </svg>
         </div>
       </div>
@@ -353,7 +432,7 @@
   <section id="legalitas" class="blk blk-dark">
     <div class="wrap split" style="align-items:center">
       <div>
-        <p class="eyebrow">Legalitas &amp; dokumen</p>
+        <p class="eyebrow">Legalitas & dokumen</p>
         <div class="big20">20</div>
         <h2 class="h2" style="margin-top:6px">Leasehold selama 20 tahun.</h2>
         <p class="txt">Perjanjian dibuat di hadapan notaris sebagai dasar tertulis yang mengatur hak dan kewajiban para pihak, jangka waktu kepemilikan, serta ketentuan transaksi dan pengelolaan vila.</p>
@@ -411,14 +490,14 @@
     </div>
   </section>
 
-  {{-- BAGI HASIL --}}
+  {{-- BAGI HASIL VS BELI VILLA --}}
   <section id="bagi-hasil" class="blk">
     <div class="wrap">
       <div class="split">
         <div>
-          <p class="eyebrow">Bagi hasil</p>
-          <h2 class="h2">Potensi dikelola. Hasil dibagi.</h2>
-          <p class="lead">Bagi hasil dihitung dari pendapatan bersih (net profit): pendapatan penyewaan setelah dikurangi biaya operasional dan pengeluaran terkait pengelolaan vila.</p>
+          <p class="eyebrow">Bagi hasil & kepemilikan</p>
+          <h2 class="h2">Bedanya Beli Villa dan Ikut Bagi Hasil.</h2>
+          <p class="lead">Pengajuan Beli Villa dan Ikut Bagi Hasil diproses terpisah di sisi admin. Untuk program Bagi Hasil, pembeli menyetujui surat kerja sama dan melampirkan tanda tangan saat pemesanan.</p>
         </div>
         <div class="share" style="margin-top:0">
           @foreach([['Tahun 1–5', 70, 30], ['Tahun 6–10', 65, 35], ['Tahun 11–20', 60, 40]] as [$y, $inv, $op])
@@ -426,6 +505,84 @@
             <div class="bar"><span class="inv" style="width:{{ $inv }}%">{{ $inv }}%</span><span class="op" style="width:{{ $op }}%">{{ $op }}%</span></div>
           @endforeach
           <div class="bar-legend"><span><i style="background:var(--g)"></i>Investor</span><span><i style="background:var(--gold2)"></i>Operator</span></div>
+        </div>
+      </div>
+
+      <div class="mode-compare">
+        <div class="mode-card">
+          <p class="eyebrow">Jalur 01 · Kepemilikan</p>
+          <h3>Beli Villa</h3>
+          <p class="txt" style="margin-top:8px">Fokus pada pengambilalihan unit vila leasehold 20 tahun dengan PPJB di hadapan notaris.</p>
+          <ul class="mode-list">
+            <li><span>•</span><span>Tidak wajib menandatangani surat kerja sama bagi hasil saat pemesanan</span></li>
+            <li><span>•</span><span>Jadwal pembayaran tunai, 3 bulan, atau 6 bulan</span></li>
+            <li><span>•</span><span>Masuk ke antrean transaksi <b>Beli Villa</b> di panel admin</span></li>
+          </ul>
+          <div class="mode-foot">
+            <a href="#siteplan" @click="window.dispatchEvent(new CustomEvent('lr-select-mode', { detail: 'buy' }))" class="btn btn-ghost">Pilih Unit (Beli Villa)</a>
+          </div>
+        </div>
+
+        <div class="mode-card is-share">
+          <p class="eyebrow">Jalur 02 · Pengelolaan & Bagi Hasil</p>
+          <h3>Ikut Bagi Hasil</h3>
+          <p class="txt" style="margin-top:8px">Kepemilikan unit yang dikelola bersama operator hospitality untuk pembagian hasil bersih berkala.</p>
+          <ul class="mode-list">
+            <li><span>•</span><span>Wajib menyetujui <b>Surat Kerja Sama Bagi Hasil</b> + tanda tangan (gambar langsung / upload file)</span></li>
+            <li><span>•</span><span>Porsi net profit: 70/30 (Th 1–5), 65/35 (Th 6–10), 60/40 (Th 11–20)</span></li>
+            <li><span>•</span><span>Masuk ke daftar pengajuan <b>Bagi Hasil</b> terpisah di panel admin</span></li>
+          </ul>
+          <div class="mode-foot">
+            <a href="#siteplan" @click="window.dispatchEvent(new CustomEvent('lr-select-mode', { detail: 'revenue_share' }))" class="btn btn-dark">Pilih Unit (Bagi Hasil)</a>
+            @if($wa)
+              <a href="{{ $wa }}?text={{ rawurlencode('Halo Lanskap Resort, saya ingin tanya alur & surat kerja sama program Bagi Hasil vila.') }}" class="btn btn-ghost">Tanya via WhatsApp</a>
+            @endif
+          </div>
+        </div>
+      </div>
+
+      <div class="flow-box">
+        <div class="flow-head">
+          <div>
+            <p class="eyebrow">Langkah bergabung</p>
+            <h3>Alur ikut program bagi hasil</h3>
+          </div>
+          <p class="txt" style="margin-top:0;max-width:30rem">Bagi hasil aktif setelah unit lunas, surat kerja sama ditandatangani, dan unit mulai disewakan.</p>
+        </div>
+
+        <div class="flow-grid">
+          <div class="flow-item">
+            <div class="flow-top"><span class="flow-num">1</span><h4>Pilih unit di siteplan</h4></div>
+            <p>Tentukan tipe vila dan posisi unit tersedia pada denah kawasan.</p>
+          </div>
+          <div class="flow-item">
+            <div class="flow-top"><span class="flow-num">2</span><h4>Setujui surat & TTD</h4></div>
+            <p>Centang persetujuan kerja sama lalu gambar TTD di kertas TTD atau pilih file TTD.</p>
+          </div>
+          <div class="flow-item">
+            <div class="flow-top"><span class="flow-num">3</span><h4>Bayar booking fee & lunasi</h4></div>
+            <p>Bayar booking fee {{ $m($fee) }} dan selesaikan pelunasan sesuai skema.</p>
+          </div>
+          <div class="flow-item">
+            <div class="flow-top"><span class="flow-num">4</span><h4>PPJB & kerja sama resmi</h4></div>
+            <p>Pengesahan dokumen transaksi serta perjanjian kerja sama pengelolaan unit.</p>
+          </div>
+          <div class="flow-item">
+            <div class="flow-top"><span class="flow-num">5</span><h4>Unit mulai disewakan</h4></div>
+            <p>Operasional dan pemasaran sewa dikelola sesuai ketentuan operator.</p>
+          </div>
+          <div class="flow-item">
+            <div class="flow-top"><span class="flow-num">6</span><h4>Laporan & bagi hasil</h4></div>
+            <p>Rekap pendapatan bersih dan pembagian hasil diproses sesuai kesepakatan.</p>
+          </div>
+        </div>
+
+        <div class="flow-cta">
+          <span class="flow-note">Siap ajukan unit bagi hasil atau masih mau diskusi dulu?</span>
+          <a href="#siteplan" @click="window.dispatchEvent(new CustomEvent('lr-select-mode', { detail: 'revenue_share' }))" class="btn btn-dark">Mulai Bagi Hasil</a>
+          @if($wa)
+            <a href="{{ $wa }}?text={{ rawurlencode('Halo Lanskap Resort, saya mau tanya tentang surat kerja sama & bagi hasil.') }}" class="btn btn-ghost">Tanya via WhatsApp</a>
+          @endif
         </div>
       </div>
 
@@ -461,16 +618,258 @@
 </div>
 
 <script>
-function plan(){return{w:1000,h:700,img:null,units:[],sel:null,
- async load(){try{const r=await fetch('{{ route('api.map') }}');if(!r.ok)return;const j=await r.json();Object.assign(this,{w:j.width,h:j.height,img:j.image,units:j.units});
-  if(this.sel)this.sel=j.units.find(u=>u.id===this.sel.id)??null;}catch(e){}},
- fill(u){return u.state==='available'?'#3fa56c':u.state==='reserved'?'#d9a21b':'#b8433a'},
- esc(t){return String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))},
- shapes(){return this.units.map((u,i)=>{const on=this.sel?.id===u.id;
-  return `<g data-i="${i}" style="cursor:pointer"><polygon points="${this.esc(this.pts(u))}" fill="${this.fill(u)}" fill-opacity=".85" stroke="${on?'#ecd49a':'#fff'}" stroke-width="${on?6:2}"/><text x="${Number(this.cx(u))}" y="${Number(this.cy(u))}" text-anchor="middle" dominant-baseline="middle" fill="#fff" font-size="30" font-weight="700" pointer-events="none">${this.esc(u.code)}</text></g>`}).join('')},
- pick(e){const g=e.target.closest('[data-i]');if(g)this.sel=this.units[g.dataset.i]},
- pts(u){const s=u.shape||{};if(u.shape_type==='polygon')return(s.points||[]).map(p=>p.join(',')).join(' ');return`${s.x},${s.y} ${s.x+s.w},${s.y} ${s.x+s.w},${s.y+s.h} ${s.x},${s.y+s.h}`},
- cx(u){const s=u.shape||{};return u.shape_type==='polygon'?(s.points||[]).reduce((a,p)=>a+p[0],0)/Math.max(1,(s.points||[]).length):s.x+s.w/2},
- cy(u){const s=u.shape||{};return u.shape_type==='polygon'?(s.points||[]).reduce((a,p)=>a+p[1],0)/Math.max(1,(s.points||[]).length):s.y+s.h/2}}}
+function plan() {
+  return {
+    w: 1000,
+    h: 700,
+    img: null,
+    units: [],
+    sel: null,
+    mode: 'buy',
+    isAdmin: {{ $isAdmin ? 'true' : 'false' }},
+    saveUrl: @json($savePositionsUrl),
+    drag: null,
+    moved: false,
+    saving: false,
+    statusMsg: '',
+
+    resolveMode() {
+      const q = new URLSearchParams(window.location.search).get('mode');
+      return (q === 'buy' || q === 'revenue_share') ? q : 'buy';
+    },
+
+    setMode(nextMode) {
+      if (nextMode !== 'buy' && nextMode !== 'revenue_share') return;
+      this.mode = nextMode;
+      const url = new URL(window.location.href);
+      url.searchParams.set('mode', nextMode);
+      window.history.replaceState({}, '', url.toString());
+    },
+
+    unitUrl(slug) {
+      return `{{ url('/unit') }}/${slug}?mode=${encodeURIComponent(this.mode)}`;
+    },
+
+    async load() {
+      this.mode = this.resolveMode();
+      window.addEventListener('lr-mode-changed', (ev) => {
+        if (ev.detail === 'buy' || ev.detail === 'revenue_share') {
+          this.setMode(ev.detail);
+        }
+      });
+      try {
+        const r = await fetch('{{ route('api.map') }}');
+        if (!r.ok) return;
+        const j = await r.json();
+        Object.assign(this, { w: j.width || 1000, h: j.height || 700, img: j.image, units: j.units || [] });
+        this.arrange();
+        if (this.sel) this.sel = this.units.find(u => u.id === this.sel.id) ?? null;
+      } catch (e) {}
+    },
+
+    arrange() {
+      const gapHit = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x))
+        * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+      const placed = [], pending = [];
+      this.units.filter(u => u.shape_type !== 'polygon').forEach(u => {
+        const s = u.shape;
+        if (s && s.x != null && s.y != null) {
+          const r = { x: Number(s.x), y: Number(s.y), w: Number(s.w) || 130, h: Number(s.h) || 75 };
+          if (!placed.some(p => gapHit(r, p) > 0.5 * Math.min(r.w * r.h, p.w * p.h))) {
+            u.shape = r; placed.push(r); return;
+          }
+        }
+        pending.push(u);
+      });
+      let w = 130, h = 75, gap = 12, slots = [];
+      while (true) {
+        slots = [];
+        for (let y = gap; y + h <= this.h - gap; y += h + gap) {
+          for (let x = gap; x + w <= this.w - gap; x += w + gap) {
+            const r = { x, y, w, h };
+            if (!placed.some(p => gapHit(r, p) > 0)) slots.push(r);
+          }
+        }
+        if (slots.length >= pending.length || w <= 40) break;
+        w = Math.floor(w * 0.9); h = Math.floor(h * 0.9); gap = Math.max(4, Math.floor(gap * 0.9));
+      }
+      pending.forEach((u, i) => { u.shape = { ...(slots[i] || { x: gap, y: gap, w, h }) }; });
+    },
+
+    fill(u) {
+      return u.state === 'available' ? '#3fa56c' : u.state === 'reserved' ? '#d9a21b' : '#b8433a';
+    },
+
+    esc(t) {
+      return String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&', '<': '<', '>': '>', '"': '"' }[c]));
+    },
+
+    svgPt(e) {
+      const svg = this.$refs.svg;
+      const pt = svg.createSVGPoint();
+      pt.x = e.clientX;
+      pt.y = e.clientY;
+      const ctm = svg.getScreenCTM();
+      return ctm ? pt.matrixTransform(ctm.inverse()) : { x: 0, y: 0 };
+    },
+
+    shapes() {
+      return this.units.map((u, i) => {
+        const on = this.sel?.id === u.id;
+        const s = u.shape || { x: 20, y: 20, w: 130, h: 75 };
+        const rx = Number(s.x || 0);
+        const ry = Number(s.y || 0);
+        const rw = Math.max(20, Number(s.w || 130));
+        const rh = Math.max(20, Number(s.h || 75));
+        const cx = rx + rw / 2;
+        const cy = ry + rh / 2;
+        const handleSize = Math.max(14, Math.min(26, Math.min(rw, rh) * 0.28));
+
+        const typeName = this.esc(u.type || u.name || 'Unit');
+        const codeLabel = this.esc(`(${u.code || ''})`);
+        const typeFont = Math.max(11, Math.min(22, Math.min(rw / Math.max(6, (u.type || '').length * 0.62), rh * 0.32)));
+        const codeFont = Math.max(10, Math.min(18, typeFont * 0.82));
+
+        const resizeHandle = this.isAdmin
+          ? `<rect data-i="${i}" data-role="resize" x="${rx + rw - handleSize}" y="${ry + rh - handleSize}" width="${handleSize}" height="${handleSize}" rx="3" fill="#ecd49a" stroke="#0a2118" stroke-width="1.5" style="cursor:nwse-resize"/>`
+          : '';
+
+        return `<g data-i="${i}" style="cursor:${this.isAdmin ? 'grab' : 'pointer'}">
+          <polygon points="${this.esc(this.pts(u))}" fill="${this.fill(u)}" fill-opacity=".85" stroke="${on ? '#ecd49a' : '#fff'}" stroke-width="${on ? 6 : 2}"/>
+          <text x="${Number(cx)}" y="${Number(cy - codeFont * 0.45)}" text-anchor="middle" dominant-baseline="middle" fill="#fff" font-size="${typeFont}" font-weight="700" pointer-events="none">${typeName}</text>
+          <text x="${Number(cx)}" y="${Number(cy + typeFont * 0.65)}" text-anchor="middle" dominant-baseline="middle" fill="#fff" font-size="${codeFont}" font-weight="600" pointer-events="none">${codeLabel}</text>
+          ${resizeHandle}
+        </g>`;
+      }).join('');
+    },
+
+    onBoxDown(e) {
+      if (!this.isAdmin) return;
+      const target = e.target.closest('[data-i]');
+      if (!target) return;
+      const u = this.units[Number(target.dataset.i)];
+      if (!u) return;
+
+      e.preventDefault();
+      this.sel = u;
+      this.moved = false;
+      u.shape = u.shape || { x: 0, y: 0, w: 130, h: 75 };
+      const p = this.svgPt(e);
+
+      this.drag = {
+        unit: u,
+        role: target.dataset.role === 'resize' ? 'resize' : 'move',
+        startPt: p,
+        orig: {
+          x: Number(u.shape.x || 0),
+          y: Number(u.shape.y || 0),
+          w: Math.max(20, Number(u.shape.w || 130)),
+          h: Math.max(20, Number(u.shape.h || 75)),
+        },
+      };
+    },
+
+    onDrag(e) {
+      if (!this.isAdmin || !this.drag) return;
+      const p = this.svgPt(e);
+      const dx = Math.round(p.x - this.drag.startPt.x);
+      const dy = Math.round(p.y - this.drag.startPt.y);
+      if (Math.abs(dx) > 1 || Math.abs(dy) > 1) this.moved = true;
+
+      const s = this.drag.unit.shape;
+      if (this.drag.role === 'move') {
+        s.x = Math.max(0, Math.min(this.w - this.drag.orig.w, this.drag.orig.x + dx));
+        s.y = Math.max(0, Math.min(this.h - this.drag.orig.h, this.drag.orig.y + dy));
+      } else {
+        s.w = Math.max(24, Math.min(this.w - this.drag.orig.x, this.drag.orig.w + dx));
+        s.h = Math.max(24, Math.min(this.h - this.drag.orig.y, this.drag.orig.h + dy));
+      }
+    },
+
+    endDrag() {
+      this.drag = null;
+    },
+
+    onBoxClick(e) {
+      if (this.moved) {
+        this.moved = false;
+        return;
+      }
+      const g = e.target.closest('[data-i]');
+      if (g) this.sel = this.units[Number(g.dataset.i)];
+    },
+
+    async savePositions() {
+      if (!this.isAdmin || !this.units.length || this.saving) return;
+      if (!this.saveUrl) {
+        this.statusMsg = 'Route api.map.positions belum ditambahkan di routes/web.php.';
+        return;
+      }
+
+      this.saving = true;
+      this.statusMsg = '';
+
+      try {
+        const items = this.units.map(u => {
+          const s = u.shape || {};
+          return {
+            id: u.id,
+            x: Math.max(0, Math.round(Number(s.x || 0))),
+            y: Math.max(0, Math.round(Number(s.y || 0))),
+            w: Math.max(20, Math.round(Number(s.w || 130))),
+            h: Math.max(20, Math.round(Number(s.h || 75))),
+          };
+        });
+
+        const token = document.querySelector('meta[name="csrf-token"]')?.content || '';
+        const res = await fetch(this.saveUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-TOKEN': token,
+            'Accept': 'application/json',
+          },
+          credentials: 'same-origin',
+          body: JSON.stringify({ items }),
+        });
+
+        if (!res.ok) {
+          const txt = await res.text().catch(() => '');
+          let msg = `Error ${res.status}`;
+          try {
+            const j = JSON.parse(txt);
+            msg = j.message || msg;
+          } catch (_) {
+            const m = txt.match(/<title>(.*?)<\/title>/i);
+            if (m && m[1]) msg = `${res.status}: ${m[1].trim()}`;
+          }
+          throw new Error(msg);
+        }
+
+        this.statusMsg = 'Posisi kotak unit pada siteplan berhasil disimpan.';
+      } catch (err) {
+        this.statusMsg = `Gagal menyimpan (${err.message || 'server error'}). Cek storage/logs/laravel.log.`;
+      } finally {
+        this.saving = false;
+      }
+    },
+
+    pts(u) {
+      const s = u.shape || {};
+      if (u.shape_type === 'polygon') return (s.points || []).map(p => p.join(',')).join(' ');
+      return `${s.x},${s.y} ${s.x + s.w},${s.y} ${s.x + s.w},${s.y + s.h} ${s.x},${s.y + s.h}`;
+    },
+
+    cx(u) {
+      const s = u.shape || {};
+      return u.shape_type === 'polygon' ? (s.points || []).reduce((a, p) => a + p[0], 0) / Math.max(1, (s.points || []).length) : s.x + s.w / 2;
+    },
+
+    cy(u) {
+      const s = u.shape || {};
+      return u.shape_type === 'polygon' ? (s.points || []).reduce((a, p) => a + p[1], 0) / Math.max(1, (s.points || []).length) : s.y + s.h / 2;
+    },
+  };
+}
 </script>
 @endsection

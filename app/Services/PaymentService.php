@@ -21,7 +21,7 @@ class PaymentService
     /** Buat tagihan pembayaran (belum dibayar) untuk satu cicilan, siap dikirim ke payment gateway. */
     public function createPending(Installment $installment, string $method = 'gateway', ?string $gateway = null): Payment
     {
-        $remaining = $installment->remaining();
+        $remaining = (int) $installment->remaining();
 
         if ($remaining <= 0 || $installment->status === InstallmentStatus::Cancelled) {
             throw new BookingException('Tagihan ini sudah lunas atau dibatalkan.');
@@ -42,7 +42,7 @@ class PaymentService
     /** Admin mencatat pembayaran cash / transfer langsung. */
     public function recordManual(Installment $installment, int $amount, User $admin, string $method = 'cash', ?string $note = null): Payment
     {
-        if ($amount <= 0 || $amount > $installment->remaining()) {
+        if ($amount <= 0 || $amount > (int) $installment->remaining()) {
             throw new BookingException('Nominal harus lebih dari 0 dan tidak melebihi sisa tagihan.');
         }
 
@@ -67,7 +67,7 @@ class PaymentService
             $payment = Payment::query()->lockForUpdate()->findOrFail($payment->id);
 
             if ($payment->status === PaymentStatus::Paid) {
-                return $payment; // webhook dobel
+                return $payment;
             }
 
             $payment->forceFill([
@@ -78,7 +78,7 @@ class PaymentService
 
             if ($payment->installment_id) {
                 $installment = Installment::query()->lockForUpdate()->findOrFail($payment->installment_id);
-                $installment->paid_amount += $payment->amount;
+                $installment->paid_amount = (int) $installment->paid_amount + (int) $payment->amount;
 
                 if ($installment->paid_amount >= $installment->amount) {
                     $installment->status = InstallmentStatus::Paid;
@@ -88,7 +88,7 @@ class PaymentService
             }
 
             $booking = Booking::query()->lockForUpdate()->findOrFail($payment->booking_id);
-            $booking->paid_amount += $payment->amount;
+            $booking->paid_amount = (int) $booking->paid_amount + (int) $payment->amount;
             $booking->save();
 
             $this->bookings->refreshStatus($booking);
@@ -108,7 +108,10 @@ class PaymentService
 
     private function orderId(Installment $installment): string
     {
+        $installment->loadMissing('booking');
+        $code = $installment->booking?->code ?? 'BK';
+
         // Midtrans membatasi order_id maksimal 50 karakter
-        return $installment->booking->code.'-'.$installment->sequence.'-'.Str::upper(Str::random(5));
+        return Str::limit($code, 35, '').'-'.$installment->sequence.'-'.Str::upper(Str::random(5));
     }
 }

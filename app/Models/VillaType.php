@@ -18,4 +18,5 @@ class VillaType extends Model
     {
         return $this->hasMany(Villa::class);
     }
+ 
 }
