@@ -21,7 +21,7 @@ class VillaType extends Model
  public function getPhotoUrlAttribute(): string
 {
     if (! $this->photo) {
-        return asset('image/default.jpg');
+        return asset('image/default.png');
     }
 
     // Jika dari seeder (di simpan di public/image/...)
