@@ -110,7 +110,7 @@ div.u-photo{display:grid;place-items:center;color:var(--m);font-size:14px}
   <div class="u-grid">
     <div class="u-col">
       @if($t?->cover_path)
-        <img class="u-photo" src="{{ asset('storage/'.$t->cover_path) }}" alt="Visualisasi {{ $t->name }}">
+        <img class="u-photo" src="{{ $t->photo_url }}" alt="Visualisasi {{ $t->name }}"> 
       @else
         <div class="u-photo">Visualisasi tipe vila</div>
       @endif
