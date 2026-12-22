@@ -18,9 +18,14 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         // Akun admin didaftarkan; login tetap lewat Google dengan email ini.
-        $admin = new User(['name' => 'Admin Lanskap Resort', 'email' => config('lanskap.admin_email')]);
-        $admin->role = Role::Admin;
-        $admin->save();
+        $admin = User::query()->firstOrCreate(
+            ['email' => config('lanskap.admin_email')],
+            ['name' => 'Admin Lanskap Resort']
+        );
+        if ($admin->role !== Role::Admin) {
+            $admin->role = Role::Admin;
+            $admin->save();
+        }
 
         foreach ([
             'villa_name' => 'Lanskap Resort', 'contact_phone' => '',
@@ -44,8 +49,12 @@ class DatabaseSeeder extends Seeder
             ['Family Relaxation Spots', 'Area bersantai bersama keluarga.'],
         ];
         foreach ($facilities as $i => [$name, $desc]) {
-            Facility::query()->create(['name' => $name, 'description' => $desc, 'kind' => 'facility', 'sort_order' => $i]);
+            Facility::query()->firstOrCreate(
+                ['name' => $name, 'kind' => 'facility'],
+                ['description' => $desc, 'sort_order' => $i]
+            );
         }
+
         $views = [
             ['Mountain View', 'Panorama pegunungan yang sejuk dan menyegarkan.'],
             ['Lake View', 'Pemandangan danau yang menenangkan.'],
@@ -53,38 +62,57 @@ class DatabaseSeeder extends Seeder
             ['Rice Terrace View', 'Hamparan terasering sawah dari ketinggian lebih dari 1.000 mdpl.'],
         ];
         foreach ($views as $i => [$name, $desc]) {
-            Facility::query()->create(['name' => $name, 'description' => $desc, 'kind' => 'view', 'sort_order' => $i]);
+            Facility::query()->firstOrCreate(
+                ['name' => $name, 'kind' => 'view'],
+                ['description' => $desc, 'sort_order' => $i]
+            );
         }
 
-        $kayu = VillaType::query()->create([
-            'name' => 'Kayu Senja', 'subtitle' => 'Private Pool Villa', 'base_price' => 345_000_000, 'sort_order' => 1,
-            'description' => 'Vila bernuansa kayu dengan suasana hangat dan alami, dilengkapi kolam renang pribadi untuk pengalaman menginap yang lebih eksklusif.',
-            'specs' => [['Luas area', '5 × 10 m / 50 m²'], ['Luas bangunan', '4 × 6 m / 24 m²'], ['Kolam renang', '3 × 4 m / 12 m²']],
-        ]);
-        $nara = VillaType::query()->create([
-            'name' => 'Nara Cabin', 'subtitle' => 'Jacuzzi Villa', 'base_price' => 295_000_000, 'sort_order' => 2,
-            'description' => 'Vila bergaya kabin yang menghadirkan suasana intim dan nyaman, dilengkapi jacuzzi untuk pengalaman relaksasi yang lebih istimewa.',
-            'specs' => [['Luas area', '5 × 10 m / 50 m²'], ['Luas bangunan', '4 × 6 m / 24 m²'], ['Fasilitas khas', 'Jacuzzi']],
-        ]);
-        $dome = VillaType::query()->create([
-            'name' => 'Dome Geodesic', 'subtitle' => 'Nature Glamping Villa', 'base_price' => 245_000_000, 'sort_order' => 3,
-            'description' => 'Vila berkonsep dome geodesic dengan arsitektur unik yang memadukan pengalaman glamping dan kenyamanan menginap di tengah alam.',
-            'specs' => [['Diameter dome', '4 meter'], ['Luas area', '5 × 8 m / 40 m²'], ['Konsep', 'Nature glamping']],
-        ]);
+        $kayu = VillaType::query()->firstOrCreate(
+            ['name' => 'Kayu Senja'],
+            [
+                'subtitle' => 'Private Pool Villa', 'base_price' => 345_000_000, 'sort_order' => 1,
+                'description' => 'Vila bernuansa kayu dengan suasana hangat dan alami, dilengkapi kolam renang pribadi untuk pengalaman menginap yang lebih eksklusif.',
+                'specs' => [['Luas area', '5 × 10 m / 50 m²'], ['Luas bangunan', '4 × 6 m / 24 m²'], ['Kolam renang', '3 × 4 m / 12 m²']],
+            ]
+        );
+        $nara = VillaType::query()->firstOrCreate(
+            ['name' => 'Nara Cabin'],
+            [
+                'subtitle' => 'Jacuzzi Villa', 'base_price' => 295_000_000, 'sort_order' => 2,
+                'description' => 'Vila bergaya kabin yang menghadirkan suasana intim dan nyaman, dilengkapi jacuzzi untuk pengalaman relaksasi yang lebih istimewa.',
+                'specs' => [['Luas area', '5 × 10 m / 50 m²'], ['Luas bangunan', '4 × 6 m / 24 m²'], ['Fasilitas khas', 'Jacuzzi']],
+            ]
+        );
+        $dome = VillaType::query()->firstOrCreate(
+            ['name' => 'Dome Geodesic'],
+            [
+                'subtitle' => 'Nature Glamping Villa', 'base_price' => 245_000_000, 'sort_order' => 3,
+                'description' => 'Vila berkonsep dome geodesic dengan arsitektur unik yang memadukan pengalaman glamping dan kenyamanan menginap di tengah alam.',
+                'specs' => [['Diameter dome', '4 meter'], ['Luas area', '5 × 8 m / 40 m²'], ['Konsep', 'Nature glamping']],
+            ]
+        );
 
         // CONTOH posisi unit. Ganti dengan denah asli lewat Admin > Unit & Siteplan (upload gambar + import CSV).
-        $plan = Siteplan::query()->create(['name' => 'Siteplan Lanskap Resort', 'width' => 1000, 'height' => 700]);
+        $plan = Siteplan::query()->firstOrCreate(
+            ['name' => 'Siteplan Lanskap Resort'],
+            ['width' => 1000, 'height' => 700]
+        );
         $viewNames = array_column($views, 0);
         $i = 0;
         foreach ([['K', $kayu], ['N', $nara], ['D', $dome]] as $row => [$prefix, $type]) {
             foreach ([1, 2, 3] as $n) {
                 $code = $prefix.$n;
-                Villa::query()->create([
-                    'siteplan_id' => $plan->id, 'villa_type_id' => $type->id, 'code' => $code,
-                    'name' => "{$type->name} {$code}", 'slug' => Str::slug("{$type->name} {$code}"),
-                    'shape' => ['x' => 90 + ($n - 1) * 300, 'y' => 80 + $row * 200, 'w' => 220, 'h' => 120],
-                    'view' => $viewNames[$i % 4], 'sort_order' => $i++,
-                ]);
+                Villa::query()->firstOrCreate(
+                    ['code' => $code],
+                    [
+                        'siteplan_id' => $plan->id, 'villa_type_id' => $type->id,
+                        'name' => "{$type->name} {$code}", 'slug' => Str::slug("{$type->name} {$code}"),
+                        'shape' => ['x' => 90 + ($n - 1) * 300, 'y' => 80 + $row * 200, 'w' => 220, 'h' => 120],
+                        'view' => $viewNames[$i % 4], 'sort_order' => $i,
+                    ]
+                );
+                $i++;
             }
         }
     }
