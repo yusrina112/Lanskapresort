@@ -49,7 +49,7 @@ class DatabaseSeeder extends Seeder
             ['Family Relaxation Spots', 'Area bersantai bersama keluarga.'],
         ];
         foreach ($facilities as $i => [$name, $desc]) {
-            Facility::query()->firstOrCreate(
+            Facility::query()->updateOrCreate(
                 ['name' => $name, 'kind' => 'facility'],
                 ['description' => $desc, 'sort_order' => $i]
             );
@@ -62,38 +62,46 @@ class DatabaseSeeder extends Seeder
             ['Rice Terrace View', 'Hamparan terasering sawah dari ketinggian lebih dari 1.000 mdpl.'],
         ];
         foreach ($views as $i => [$name, $desc]) {
-            Facility::query()->firstOrCreate(
+            Facility::query()->updateOrCreate(
                 ['name' => $name, 'kind' => 'view'],
                 ['description' => $desc, 'sort_order' => $i]
             );
         }
-$kayu = VillaType::query()->firstOrCreate(
-    ['name' => 'Kayu Senja'],
-    [
-        'subtitle' => 'Private Pool Villa', 'base_price' => 345_000_000, 'sort_order' => 1,
-        'cover_path' => 'image/kayusenja.jpg',
-        'description' => 'Vila bernuansa kayu dengan suasana hangat dan alami, dilengkapi kolam renang pribadi untuk pengalaman menginap yang lebih eksklusif.',
-        'specs' => [['Luas area', '5 × 10 m / 50 m²'], ['Luas bangunan', '4 × 6 m / 24 m²'], ['Kolam renang', '3 × 4 m / 12 m²']],
-    ]
-);
-$nara = VillaType::query()->firstOrCreate(
-    ['name' => 'Nara Cabin'],
-    [
-        'subtitle' => 'Jacuzzi Villa', 'base_price' => 295_000_000, 'sort_order' => 2,
-        'cover_path' => 'image/naracabin.jpg',
-        'description' => 'Vila bergaya kabin yang menghadirkan suasana intim dan nyaman, dilengkapi jacuzzi untuk pengalaman relaksasi yang lebih istimewa.',
-        'specs' => [['Luas area', '5 × 10 m / 50 m²'], ['Luas bangunan', '4 × 6 m / 24 m²'], ['Fasilitas khas', 'Jacuzzi']],
-    ]
-);
-$dome = VillaType::query()->firstOrCreate(
-    ['name' => 'Dome Geodesic'],
-    [
-        'subtitle' => 'Nature Glamping Villa', 'base_price' => 245_000_000, 'sort_order' => 3,
-        'cover_path' => 'image/dome.jpg',
-        'description' => 'Vila berkonsep dome geodesic dengan arsitektur unik yang memadukan pengalaman glamping dan kenyamanan menginap di tengah alam.',
-        'specs' => [['Diameter dome', '4 meter'], ['Luas area', '5 × 8 m / 40 m²'], ['Konsep', 'Nature glamping']],
-    ]
-); 
+
+        // Pakai updateOrCreate supaya cover_path PASTI terisi meski data sudah ada di DB
+        $kayu = VillaType::query()->updateOrCreate(
+            ['name' => 'Kayu Senja'],
+            [
+                'subtitle' => 'Private Pool Villa',
+                'base_price' => 345_000_000,
+                'sort_order' => 1,
+                'cover_path' => 'image/kayusenja.png',
+                'description' => 'Vila bernuansa kayu dengan suasana hangat dan alami, dilengkapi kolam renang pribadi untuk pengalaman menginap yang lebih eksklusif.',
+                'specs' => [['Luas area', '5 × 10 m / 50 m²'], ['Luas bangunan', '4 × 6 m / 24 m²'], ['Kolam renang', '3 × 4 m / 12 m²']],
+            ]
+        );
+        $nara = VillaType::query()->updateOrCreate(
+            ['name' => 'Nara Cabin'],
+            [
+                'subtitle' => 'Jacuzzi Villa',
+                'base_price' => 295_000_000,
+                'sort_order' => 2,
+                'cover_path' => 'image/naracabin.png',
+                'description' => 'Vila bergaya kabin yang menghadirkan suasana intim dan nyaman, dilengkapi jacuzzi untuk pengalaman relaksasi yang lebih istimewa.',
+                'specs' => [['Luas area', '5 × 10 m / 50 m²'], ['Luas bangunan', '4 × 6 m / 24 m²'], ['Fasilitas khas', 'Jacuzzi']],
+            ]
+        );
+        $dome = VillaType::query()->updateOrCreate(
+            ['name' => 'Dome Geodesic'],
+            [
+                'subtitle' => 'Nature Glamping Villa',
+                'base_price' => 245_000_000,
+                'sort_order' => 3,
+                'cover_path' => 'image/dome.png',
+                'description' => 'Vila berkonsep dome geodesic dengan arsitektur unik yang memadukan pengalaman glamping dan kenyamanan menginap di tengah alam.',
+                'specs' => [['Diameter dome', '4 meter'], ['Luas area', '5 × 8 m / 40 m²'], ['Konsep', 'Nature glamping']],
+            ]
+        );
 
         // CONTOH posisi unit. Ganti dengan denah asli lewat Admin > Unit & Siteplan (upload gambar + import CSV).
         $plan = Siteplan::query()->firstOrCreate(
@@ -108,10 +116,13 @@ $dome = VillaType::query()->firstOrCreate(
                 Villa::query()->firstOrCreate(
                     ['code' => $code],
                     [
-                        'siteplan_id' => $plan->id, 'villa_type_id' => $type->id,
-                        'name' => "{$type->name} {$code}", 'slug' => Str::slug("{$type->name} {$code}"),
+                        'siteplan_id' => $plan->id,
+                        'villa_type_id' => $type->id,
+                        'name' => "{$type->name} {$code}",
+                        'slug' => Str::slug("{$type->name} {$code}"),
                         'shape' => ['x' => 90 + ($n - 1) * 300, 'y' => 80 + $row * 200, 'w' => 220, 'h' => 120],
-                        'view' => $viewNames[$i % 4], 'sort_order' => $i,
+                        'view' => $viewNames[$i % 4],
+                        'sort_order' => $i,
                     ]
                 );
                 $i++;
