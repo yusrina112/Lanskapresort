@@ -3,7 +3,7 @@
 namespace App\Providers;
 
 use App\Contracts\PaymentGateway;
-use App\Services\MidtransGateway; // <-- sesuaikan namespace jika lokasinya beda
+use App\Services\Payment\MidtransGateway;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
