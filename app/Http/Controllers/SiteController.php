@@ -107,6 +107,8 @@ class SiteController extends Controller
             }
         }
 
+        
+
         try {
             $booking = $svc->create($r->user(), $villa, $d);
             $booking->update([
