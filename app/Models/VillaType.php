@@ -18,18 +18,19 @@ class VillaType extends Model
     {
         return $this->hasMany(Villa::class);
     }
- public function getPhotoUrlAttribute(): string
-{
-    if (! $this->photo) {
-        return asset('image/default.png');
-    }
 
-    // Jika dari seeder (di simpan di public/image/...)
-    if (str_starts_with($this->photo, 'image/')) {
-        return asset($this->photo);
-    }
+    public function getPhotoUrlAttribute(): ?string
+    {
+        if (! $this->cover_path) {
+            return null;
+        }
 
-    // Jika dari upload admin (di simpan di storage/app/public/...)
-    return asset('storage/' . $this->photo);
-}
+        // Jika dari seeder (disimpan di public/image/...)
+        if (str_starts_with($this->cover_path, 'image/')) {
+            return asset($this->cover_path);
+        }
+
+        // Jika dari upload admin (disimpan di storage/app/public/...)
+        return asset('storage/' . $this->cover_path);
+    }
 }
